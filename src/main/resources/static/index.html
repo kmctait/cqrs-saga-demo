@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CQRS Pattern Demo</title>
+    <style>
+        :root {
+            --bg: #070b16;
+            --panel: #0c1324;
+            --panel-2: #101a30;
+            --border: #1b2b4a;
+            --text: #e7edf8;
+            --muted: #8fa3c4;
+            --accent: #818cf8;
+            --cyan: #22d3ee;
+            --green: #34d399;
+            --amber: #fbbf24;
+            --red: #fb7185;
+            --violet: #c084fc;
+            --blue: #60a5fa;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background:
+                radial-gradient(1000px 620px at 0% -10%, rgba(129, 140, 248, .18), transparent 62%),
+                radial-gradient(900px 560px at 100% 0%, rgba(34, 211, 238, .10), transparent 58%),
+                var(--bg);
+            color: var(--text);
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            line-height: 1.5;
+        }
+
+        .wrap {
+            max-width: 1560px;
+            margin: 0 auto;
+            padding: 30px 26px 48px;
+        }
+
+        .hero {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 24px;
+            margin-bottom: 20px;
+        }
+
+        .eyebrow {
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: .15em;
+            text-transform: uppercase;
+        }
+
+        h1 {
+            margin: 7px 0 9px;
+            font-size: clamp(30px, 4vw, 44px);
+            line-height: 1.08;
+            letter-spacing: -0.025em;
+        }
+
+        .hero p {
+            margin: 0;
+            max-width: 880px;
+            color: var(--muted);
+        }
+
+        .hero a { color: var(--cyan); text-decoration: none; }
+        .hero a:hover { text-decoration: underline; }
+
+        .state {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            flex-shrink: 0;
+            margin-top: 5px;
+            padding: 9px 14px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: rgba(12, 19, 36, .8);
+            color: var(--muted);
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--amber);
+            box-shadow: 0 0 12px rgba(251, 191, 36, .6);
+        }
+
+        .state.up .dot { background: var(--green); box-shadow: 0 0 12px rgba(52, 211, 153, .7); }
+        .state.down .dot { background: var(--red); box-shadow: 0 0 12px rgba(251, 113, 133, .7); }
+
+        .flow {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            padding: 13px 16px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: linear-gradient(120deg, rgba(129, 140, 248, .09), rgba(34, 211, 238, .05));
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .flow-node {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 11px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: rgba(8, 14, 27, .7);
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        .flow-node .num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 17px;
+            height: 17px;
+            border-radius: 50%;
+            background: rgba(129, 140, 248, .2);
+            color: var(--accent);
+            font-size: 10px;
+        }
+
+        .flow .arrow { color: #3d567f; font-size: 15px; }
+        .flow .note { margin-left: auto; color: var(--muted); }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 390px minmax(0, 1fr);
+            gap: 20px;
+            align-items: start;
+        }
+
+        .panel {
+            background: linear-gradient(180deg, rgba(16, 26, 48, .92), rgba(12, 19, 36, .96));
+            border: 1px solid var(--border);
+            border-radius: 17px;
+            box-shadow: 0 22px 55px rgba(0, 0, 0, .32);
+        }
+
+        .sidebar { display: flex; flex-direction: column; gap: 16px; }
+        .sidebar > .panel { padding: 18px; }
+        .main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+        .panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .panel-head h2 {
+            margin: 0;
+            font-size: 15px;
+            letter-spacing: .01em;
+        }
+
+        .panel-head .hint { color: var(--muted); font-size: 12px; }
+
+        label.field {
+            display: block;
+            margin: 13px 0 6px;
+            color: var(--muted);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+        }
+
+        select, input {
+            width: 100%;
+            padding: 10px 11px;
+            color: var(--text);
+            background: #0a1120;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            font: inherit;
+            font-size: 13px;
+            outline: none;
+        }
+
+        select:focus, input:focus { border-color: var(--accent); }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+        .grid-3 { display: grid; grid-template-columns: 1.25fr 1fr .85fr; gap: 8px; }
+
+        .line-row {
+            display: grid;
+            grid-template-columns: 1fr 1.3fr .55fr .75fr 26px;
+            gap: 6px;
+            align-items: end;
+            margin-bottom: 8px;
+        }
+
+        .line-row label {
+            display: block;
+            margin-bottom: 3px;
+            color: var(--muted);
+            font-size: 9px;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+        }
+
+        .line-remove {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 38px;
+            padding: 0;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            background: transparent;
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        .line-remove:hover { color: var(--red); border-color: rgba(251, 113, 133, .35); }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            margin-top: 10px;
+            padding: 10px 13px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--panel-2);
+            color: var(--text);
+            font: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform .12s ease, border-color .12s ease, background .12s ease;
+        }
+
+        .btn:hover:not(:disabled) { transform: translateY(-1px); border-color: #2b436b; }
+        .btn:disabled { opacity: .5; cursor: wait; }
+
+        .btn.primary {
+            border-color: rgba(129, 140, 248, .55);
+            background: linear-gradient(180deg, #6366f1, #4f46e5);
+            box-shadow: 0 10px 26px rgba(79, 70, 229, .25);
+        }
+
+        .btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #7378f5, #5a52ea); }
+        .btn.ghost { background: transparent; color: var(--muted); }
+        .btn.ghost:hover:not(:disabled) { color: var(--text); }
+        .btn.danger { color: var(--red); border-color: rgba(251, 113, 133, .25); background: rgba(251, 113, 133, .06); }
+        .btn.small { width: auto; margin: 0; padding: 6px 10px; font-size: 11px; }
+
+        .button-row { display: flex; gap: 8px; }
+        .button-row .btn { margin-top: 9px; }
+
+        .scenario {
+            padding: 11px 12px;
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            background: rgba(8, 14, 27, .55);
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: border-color .12s ease, background .12s ease;
+        }
+
+        .scenario:hover { border-color: rgba(129, 140, 248, .45); background: rgba(129, 140, 248, .06); }
+        .scenario.running { opacity: .6; pointer-events: none; }
+        .scenario h3 { margin: 0; font-size: 13px; }
+        .scenario p { margin: 4px 0 0; color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .metric {
+            padding: 15px 16px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: linear-gradient(180deg, rgba(16, 26, 48, .92), rgba(12, 19, 36, .96));
+            box-shadow: 0 14px 34px rgba(0, 0, 0, .22);
+        }
+
+        .metric .value { font-size: 25px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
+        .metric .label { margin-top: 4px; color: var(--muted); font-size: 10px; letter-spacing: .07em; text-transform: uppercase; }
+        .metric .foot { margin-top: 7px; color: var(--muted); font-size: 11.5px; }
+        .metric.green .value { color: var(--green); }
+        .metric.amber .value { color: var(--amber); }
+        .metric.violet .value { color: var(--violet); }
+        .metric.blue .value { color: var(--blue); }
+        .metric.cyan .value { color: var(--cyan); }
+
+        .orders-panel { padding: 18px; }
+
+        .toolbar { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+        .toolbar select, .toolbar input { width: auto; min-width: 130px; }
+        .toolbar input { min-width: 165px; }
+
+        .table-wrap { overflow-x: auto; margin-top: 8px; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th {
+            padding: 9px 10px;
+            text-align: left;
+            color: var(--muted);
+            font-size: 9.5px;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 11px 10px;
+            border-bottom: 1px solid rgba(27, 43, 74, .6);
+            vertical-align: middle;
+        }
+
+        tbody tr:hover { background: rgba(129, 140, 248, .035); }
+        tbody tr:last-child td { border-bottom: none; }
+
+        .order-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--cyan); }
+        .customer { font-weight: 600; }
+        .sub { color: var(--muted); font-size: 11px; }
+        .money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .actions { display: flex; gap: 5px; flex-wrap: wrap; }
+        .action {
+            padding: 5px 8px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            background: rgba(16, 26, 48, .8);
+            color: var(--muted);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .03em;
+            cursor: pointer;
+        }
+        .action:hover { color: var(--text); border-color: #34507d; }
+        .action.confirm { color: var(--cyan); border-color: rgba(34, 211, 238, .25); }
+        .action.ship { color: var(--violet); border-color: rgba(192, 132, 252, .25); }
+        .action.complete { color: var(--green); border-color: rgba(52, 211, 153, .25); }
+        .action.cancel { color: var(--red); border-color: rgba(251, 113, 133, .22); }
+
+        .status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 9px;
+            border-radius: 999px;
+            border: 1px solid;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .status.PENDING { color: var(--amber); border-color: rgba(251, 191, 36, .3); background: rgba(251, 191, 36, .08); }
+        .status.CONFIRMED { color: var(--cyan); border-color: rgba(34, 211, 238, .3); background: rgba(34, 211, 238, .08); }
+        .status.SHIPPED { color: var(--violet); border-color: rgba(192, 132, 252, .3); background: rgba(192, 132, 252, .08); }
+        .status.COMPLETED { color: var(--green); border-color: rgba(52, 211, 153, .3); background: rgba(52, 211, 153, .08); }
+        .status.CANCELLED { color: var(--red); border-color: rgba(251, 113, 133, .3); background: rgba(251, 113, 133, .08); }
+
+        .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .split > .panel { padding: 18px; min-width: 0; }
+
+        .feed { display: flex; flex-direction: column; gap: 8px; max-height: 330px; overflow-y: auto; }
+
+        .feed-item {
+            display: flex;
+            gap: 10px;
+            padding: 9px 10px;
+            border: 1px solid rgba(27, 43, 74, .7);
+            border-radius: 10px;
+            background: rgba(8, 14, 27, .48);
+        }
+
+        .feed-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-top: 5px;
+            flex-shrink: 0;
+            background: var(--green);
+            box-shadow: 0 0 8px rgba(52, 211, 153, .5);
+        }
+
+        .feed-dot.rejected { background: var(--red); box-shadow: 0 0 8px rgba(251, 113, 133, .5); }
+
+        .feed-body { min-width: 0; flex: 1; }
+        .feed-title { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+        .feed-title strong { font-size: 12px; }
+        .feed-title .time { color: var(--muted); font-size: 10.5px; }
+        .feed-text { color: var(--muted); font-size: 11.5px; margin-top: 2px; overflow-wrap: anywhere; }
+
+        .event-type {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 5px;
+            background: rgba(129, 140, 248, .1);
+            border: 1px solid rgba(129, 140, 248, .22);
+            color: var(--accent);
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .03em;
+        }
+
+        .empty { padding: 26px 12px; text-align: center; color: var(--muted); font-size: 12.5px; }
+
+        .projection-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            background: rgba(8, 14, 27, .55);
+            font-size: 11.5px;
+            color: var(--muted);
+        }
+
+        .projection-bar strong { color: var(--text); }
+        .projection-bar .spacer { margin-left: auto; }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 9px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .05em;
+            text-transform: uppercase;
+        }
+
+        .badge.ok { color: var(--green); background: rgba(52, 211, 153, .09); border: 1px solid rgba(52, 211, 153, .3); }
+        .badge.lag { color: var(--amber); background: rgba(251, 191, 36, .09); border: 1px solid rgba(251, 191, 36, .3); }
+        .badge.paused { color: var(--violet); background: rgba(192, 132, 252, .09); border: 1px solid rgba(192, 132, 252, .3); }
+
+        .verdict {
+            display: none;
+            padding: 17px 19px;
+            border: 1px solid var(--border);
+            border-radius: 15px;
+            background: linear-gradient(120deg, rgba(129, 140, 248, .12), rgba(34, 211, 238, .06));
+        }
+
+        .verdict.show { display: block; }
+        .verdict-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 7px; }
+        .verdict h2 { margin: 0; font-size: 16px; }
+        .verdict p { margin: 0; color: #c8d5ea; font-size: 13px; }
+        .verdict pre {
+            margin: 12px 0 0;
+            padding: 12px;
+            max-height: 260px;
+            overflow: auto;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: rgba(6, 11, 22, .8);
+            color: #b9cae5;
+            font-size: 11px;
+            line-height: 1.5;
+        }
+
+        .toast-stack {
+            position: fixed;
+            right: 22px;
+            bottom: 22px;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-width: 380px;
+        }
+
+        .toast {
+            padding: 11px 14px;
+            border-radius: 11px;
+            border: 1px solid var(--border);
+            background: #101a30;
+            color: var(--text);
+            font-size: 12.5px;
+            box-shadow: 0 18px 44px rgba(0, 0, 0, .45);
+            animation: slide-in .18s ease-out;
+        }
+
+        .toast.ok { border-color: rgba(52, 211, 153, .35); }
+        .toast.error { border-color: rgba(251, 113, 133, .4); }
+
+        @keyframes slide-in {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 1120px) {
+            .layout { grid-template-columns: 1fr; }
+            .sidebar { order: 2; }
+            .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .split { grid-template-columns: 1fr; }
+        }
+
+        @media (max-width: 720px) {
+            .wrap { padding: 22px 14px 38px; }
+            .hero { flex-direction: column; }
+            .metrics { grid-template-columns: 1fr 1fr; }
+            .line-row { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header class="hero">
+        <div>
+            <div class="eyebrow">Azure Architecture Center · CQRS</div>
+            <h1>CQRS Pattern Demo</h1>
+            <p>
+                Commands change the event-sourced write model. Queries read a separate,
+                denormalized projection. The projection is asynchronous, so the read side is
+                <strong>eventually consistent</strong> — pause it, place an order, and watch the gap.
+                Based on
+                <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs" target="_blank" rel="noreferrer">the Microsoft CQRS pattern guidance</a>.
+            </p>
+        </div>
+        <div class="state" id="apiState"><span class="dot"></span><span id="apiStateText">Connecting…</span></div>
+    </header>
+
+    <div class="flow">
+        <span class="flow-node"><span class="num">1</span> Command</span>
+        <span class="arrow">→</span>
+        <span class="flow-node"><span class="num">2</span> Write model / event store</span>
+        <span class="arrow">→</span>
+        <span class="flow-node"><span class="num">3</span> Asynchronous projection</span>
+        <span class="arrow">→</span>
+        <span class="flow-node"><span class="num">4</span> Read model / query</span>
+        <span class="note">Separate models · separate responsibilities · eventual consistency</span>
+    </div>
+
+    <div class="layout">
+        <aside class="sidebar">
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>Write side · place an order</h2>
+                    <span class="hint">Command</span>
+                </div>
+                <form id="placeForm" autocomplete="off">
+                    <div class="grid-2">
+                        <div>
+                            <label class="field" for="customerId">Customer id</label>
+                            <input id="customerId" value="C-3001" required>
+                        </div>
+                        <div>
+                            <label class="field" for="customerName">Customer name</label>
+                            <input id="customerName" value="New Customer" required>
+                        </div>
+                    </div>
+
+                    <label class="field">Line items</label>
+                    <div id="lines"></div>
+                    <button type="button" class="btn ghost" id="addLine" style="margin-top:2px">+ Add another line</button>
+
+                    <button type="submit" class="btn primary" style="margin-top:14px">Place order</button>
+                </form>
+                <div class="button-row">
+                    <button class="btn ghost" id="seedBtn">Load sample orders</button>
+                </div>
+            </section>
+
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>Read-model projection</h2>
+                    <span class="hint">Async</span>
+                </div>
+                <div class="projection-bar" id="projectionBar">
+                    <span class="badge ok">Caught up</span>
+                    <span class="spacer"></span>
+                    <span id="projectionCounts">0 / 0 events</span>
+                </div>
+                <div class="grid-2">
+                    <button class="btn" id="pauseBtn">Pause</button>
+                    <button class="btn" id="resumeBtn">Resume</button>
+                </div>
+                <div class="button-row">
+                    <button class="btn ghost" id="rebuildBtn">Rebuild view</button>
+                    <button class="btn danger" id="resetBtn">Reset demo</button>
+                </div>
+                <p class="sub" style="margin:10px 0 0">
+                    Pause the projection, send a command, then refresh the order list.
+                    The write model accepts the command while the query side stays stale.
+                </p>
+            </section>
+
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>One-click scenarios</h2>
+                    <span class="hint">CQRS behaviours</span>
+                </div>
+                <div id="scenarioList"><div class="empty">Loading scenarios…</div></div>
+            </section>
+        </aside>
+
+        <main class="main">
+            <section class="metrics">
+                <div class="metric blue">
+                    <div class="value" id="metricOrders">0</div>
+                    <div class="label">Orders in read model</div>
+                    <div class="foot" id="metricOrdersFoot">Waiting for projection</div>
+                </div>
+                <div class="metric violet">
+                    <div class="value" id="metricEvents">0</div>
+                    <div class="label">Events in write store</div>
+                    <div class="foot" id="metricEventsFoot">Source of truth</div>
+                </div>
+                <div class="metric amber">
+                    <div class="value" id="metricPending">0</div>
+                    <div class="label">Events pending projection</div>
+                    <div class="foot" id="metricPendingFoot">Read side lag</div>
+                </div>
+                <div class="metric green">
+                    <div class="value" id="metricRevenue">$0.00</div>
+                    <div class="label">Gross revenue</div>
+                    <div class="foot" id="metricRevenueFoot">Cancelled orders excluded</div>
+                </div>
+            </section>
+
+            <section class="panel orders-panel">
+                <div class="panel-head">
+                    <h2>Read side · order queries</h2>
+                    <div class="toolbar">
+                        <select id="statusFilter">
+                            <option value="">All statuses</option>
+                            <option value="PENDING">Pending</option>
+                            <option value="CONFIRMED">Confirmed</option>
+                            <option value="SHIPPED">Shipped</option>
+                            <option value="COMPLETED">Completed</option>
+                            <option value="CANCELLED">Cancelled</option>
+                        </select>
+                        <input id="customerFilter" placeholder="Filter by customer id">
+                        <button class="btn small ghost" id="refreshBtn">Refresh</button>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Order</th>
+                            <th>Customer</th>
+                            <th>Items</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                            <th>Updated</th>
+                            <th>Next command</th>
+                        </tr>
+                        </thead>
+                        <tbody id="ordersBody">
+                        <tr><td colspan="7" class="empty">Loading read model…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <div class="split">
+                <section class="panel">
+                    <div class="panel-head">
+                        <h2>Recent commands</h2>
+                        <span class="hint">Write side</span>
+                    </div>
+                    <div class="feed" id="commandFeed"><div class="empty">No commands yet</div></div>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-head">
+                        <h2>Event stream</h2>
+                        <span class="hint">Event store</span>
+                    </div>
+                    <div class="feed" id="eventFeed"><div class="empty">No events yet</div></div>
+                </section>
+            </div>
+
+            <section class="verdict" id="scenarioResult">
+                <div class="verdict-top">
+                    <h2 id="scenarioTitle">Scenario</h2>
+                    <span class="badge ok">Result</span>
+                </div>
+                <p id="scenarioVerdict"></p>
+                <pre id="scenarioObservations"></pre>
+            </section>
+        </main>
+    </div>
+</div>
+
+<div class="toast-stack" id="toasts"></div>
+
+<script>
+    const $ = (id) => document.getElementById(id);
+
+    let orders = [];
+    let stats = null;
+    let projection = null;
+    let commands = [];
+    let events = [];
+    let scenarios = [];
+    let refreshing = false;
+    let busy = false;
+
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
+            .replaceAll("'", '&#039;');
+    }
+
+    function shortId(value) {
+        return value ? value.substring(0, 8) : '—';
+    }
+
+    function money(value) {
+        const number = Number(value ?? 0);
+        return '$' + number.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function timeAgo(value) {
+        if (!value) return '—';
+        const seconds = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 1000));
+        if (seconds < 5) return 'just now';
+        if (seconds < 60) return seconds + 's ago';
+        const minutes = Math.round(seconds / 60);
+        if (minutes < 60) return minutes + 'm ago';
+        return new Date(value).toLocaleTimeString();
+    }
+
+    async function api(path, options = {}) {
+        const headers = { ...(options.headers || {}) };
+        if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+        const response = await fetch(path, { ...options, headers });
+        const text = await response.text();
+        let data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (ignored) { data = text; }
+        if (!response.ok) {
+            const message = data && data.message ? data.message : (response.status + ' ' + response.statusText);
+            throw new Error(message);
+        }
+        return data;
+    }
+
+    function toast(message, kind = 'ok') {
+        const node = document.createElement('div');
+        node.className = 'toast ' + kind;
+        node.textContent = message;
+        $('toasts').appendChild(node);
+        setTimeout(() => node.remove(), 4200);
+    }
+
+    function setBusy(value) {
+        busy = value;
+        document.querySelectorAll('button').forEach((button) => {
+            if (button.id === 'refreshBtn') return;
+            if (value) {
+                button.disabled = true;
+            } else {
+                button.disabled = false;
+            }
+        });
+        if (!value) renderProjectionControls();
+    }
+
+    async function refresh() {
+        if (refreshing) return;
+        refreshing = true;
+        try {
+            const status = $('statusFilter').value;
+            const customer = $('customerFilter').value.trim();
+            const query = new URLSearchParams();
+            if (status) query.set('status', status);
+            if (customer) query.set('customerId', customer);
+            const queryString = query.toString() ? '?' + query.toString() : '';
+
+            const results = await Promise.all([
+                api('/api/queries/orders' + queryString),
+                api('/api/queries/stats'),
+                api('/api/queries/read-model'),
+                api('/api/write/commands?limit=12'),
+                api('/api/write/events?limit=20')
+            ]);
+            orders = results[0];
+            stats = results[1];
+            projection = results[2];
+            commands = results[3];
+            events = results[4];
+
+            renderAll();
+            const state = $('apiState');
+            state.className = 'state up';
+            $('apiStateText').textContent = projection.paused
+                ? 'API online · projection paused'
+                : (projection.caughtUp ? 'API online · read model caught up' : 'API online · projection catching up');
+        } catch (failure) {
+            const state = $('apiState');
+            state.className = 'state down';
+            $('apiStateText').textContent = 'API offline';
+            console.error(failure);
+        } finally {
+            refreshing = false;
+        }
+    }
+
+    function renderAll() {
+        renderMetrics();
+        renderOrders();
+        renderCommands();
+        renderEvents();
+        renderProjectionControls();
+    }
+
+    function renderMetrics() {
+        $('metricOrders').textContent = stats ? stats.totalOrders : 0;
+        $('metricEvents').textContent = projection ? projection.writeEvents : 0;
+        $('metricPending').textContent = projection ? projection.pendingEvents : 0;
+
+        const revenue = stats ? Number(stats.grossRevenue || 0) : 0;
+        $('metricRevenue').textContent = money(revenue);
+
+        if (stats) {
+            const counts = stats.byStatus || {};
+            $('metricOrdersFoot').textContent =
+                (counts.COMPLETED || 0) + ' completed · ' + (counts.CANCELLED || 0) + ' cancelled';
+            $('metricEventsFoot').textContent =
+                (projection ? projection.projectedOrders : 0) + ' orders · ' +
+                (projection ? projection.projectedCustomers : 0) + ' customers projected';
+            $('metricPendingFoot').textContent = projection && projection.paused
+                ? 'Projection is paused'
+                : (projection && projection.caughtUp ? 'Read side is current' : 'Read side is catching up');
+            $('metricRevenueFoot').textContent = money(stats.cancelledValue) + ' cancelled';
+        }
+    }
+
+    function statusBadge(status) {
+        return '<span class="status ' + escapeHtml(status) + '">' + escapeHtml(status) + '</span>';
+    }
+
+    function actionsFor(order) {
+        const id = escapeHtml(order.orderId);
+        if (order.status === 'PENDING') {
+            return '<button class="action confirm" data-action="confirm" data-id="' + id + '">Confirm</button>' +
+                   '<button class="action cancel" data-action="cancel" data-id="' + id + '">Cancel</button>';
+        }
+        if (order.status === 'CONFIRMED') {
+            return '<button class="action ship" data-action="ship" data-id="' + id + '">Ship</button>' +
+                   '<button class="action cancel" data-action="cancel" data-id="' + id + '">Cancel</button>';
+        }
+        if (order.status === 'SHIPPED') {
+            return '<button class="action complete" data-action="complete" data-id="' + id + '">Complete</button>';
+        }
+        return '<span class="sub">No transition</span>';
+    }
+
+    function renderOrders() {
+        const body = $('ordersBody');
+        if (!orders.length) {
+            body.innerHTML = '<tr><td colspan="7" class="empty">' +
+                (projection && projection.paused
+                    ? 'The projection is paused. Commands are still accepted by the write side.'
+                    : 'No projected orders yet. Place an order or load sample data.') +
+                '</td></tr>';
+            return;
+        }
+
+        body.innerHTML = orders.map((order) => {
+            const firstLine = order.lines && order.lines.length ? order.lines[0] : null;
+            const itemLabel = order.itemCount + ' item' + (order.itemCount === 1 ? '' : 's');
+            const detail = firstLine
+                ? escapeHtml(firstLine.description || firstLine.sku)
+                : 'No lines';
+            return '<tr>' +
+                '<td><div class="order-id" title="' + escapeHtml(order.orderId) + '">' + shortId(order.orderId) + '</div>' +
+                '<div class="sub">' + itemLabel + '</div></td>' +
+                '<td><div class="customer">' + escapeHtml(order.customerName) + '</div>' +
+                '<div class="sub">' + escapeHtml(order.customerId) + '</div></td>' +
+                '<td><div>' + detail + '</div><div class="sub">' +
+                (order.trackingNumber ? 'Tracking ' + escapeHtml(order.trackingNumber) : '—') + '</div></td>' +
+                '<td class="money">' + money(order.total) + '</td>' +
+                '<td>' + statusBadge(order.status) +
+                (order.cancellationReason ? '<div class="sub" style="margin-top:4px">' + escapeHtml(order.cancellationReason) + '</div>' : '') +
+                '</td>' +
+                '<td class="sub">' + timeAgo(order.updatedAt) + '</td>' +
+                '<td><div class="actions">' + actionsFor(order) + '</div></td>' +
+                '</tr>';
+        }).join('');
+    }
+
+    function renderCommands() {
+        const feed = $('commandFeed');
+        if (!commands.length) {
+            feed.innerHTML = '<div class="empty">No commands yet</div>';
+            return;
+        }
+        feed.innerHTML = commands.map((command) => {
+            const dot = command.accepted ? 'feed-dot' : 'feed-dot rejected';
+            return '<div class="feed-item">' +
+                '<span class="' + dot + '"></span>' +
+                '<div class="feed-body">' +
+                '<div class="feed-title"><strong>' + escapeHtml(command.commandType) + '</strong>' +
+                '<span class="sub">' + shortId(command.aggregateId) + '</span>' +
+                '<span class="time">' + command.durationMs + ' ms · ' + timeAgo(command.occurredAt) + '</span></div>' +
+                '<div class="feed-text">' + escapeHtml(command.message) + '</div>' +
+                '</div></div>';
+        }).join('');
+    }
+
+    function renderEvents() {
+        const feed = $('eventFeed');
+        if (!events.length) {
+            feed.innerHTML = '<div class="empty">No events yet</div>';
+            return;
+        }
+        feed.innerHTML = events.map((event) => {
+            return '<div class="feed-item">' +
+                '<span class="feed-dot"></span>' +
+                '<div class="feed-body">' +
+                '<div class="feed-title"><span class="event-type">' + escapeHtml(event.type) + '</span>' +
+                '<span class="sub">#' + event.position + ' · v' + event.version + ' · ' + shortId(event.aggregateId) + '</span>' +
+                '<span class="time">' + timeAgo(event.occurredAt) + '</span></div>' +
+                '<div class="feed-text">' + escapeHtml(event.summary) + '</div>' +
+                '</div></div>';
+        }).join('');
+    }
+
+    function renderProjectionControls() {
+        if (!projection) return;
+        const bar = $('projectionBar');
+        const badge = projection.paused
+            ? '<span class="badge paused">Paused</span>'
+            : (projection.caughtUp
+                ? '<span class="badge ok">Caught up</span>'
+                : '<span class="badge lag">Catching up</span>');
+        bar.innerHTML = badge +
+            '<span class="spacer"></span>' +
+            '<span>' + projection.processedEvents + ' / ' + projection.writeEvents + ' events · ' +
+            projection.pendingEvents + ' pending</span>';
+        $('pauseBtn').disabled = busy || projection.paused;
+        $('resumeBtn').disabled = busy || !projection.paused;
+    }
+
+    function addLine(values = {}) {
+        const row = document.createElement('div');
+        row.className = 'line-row';
+        row.innerHTML =
+            '<div><label>SKU</label><input class="line-sku" value="' + escapeHtml(values.sku || 'SKU-001') + '"></div>' +
+            '<div><label>Description</label><input class="line-desc" value="' + escapeHtml(values.description || 'Demo item') + '"></div>' +
+            '<div><label>Qty</label><input class="line-qty" type="number" min="1" value="' + (values.quantity || 1) + '"></div>' +
+            '<div><label>Unit price</label><input class="line-price" type="number" min="0" step="0.01" value="' + (values.unitPrice || '25.00') + '"></div>' +
+            '<button type="button" class="line-remove" title="Remove line">×</button>';
+        row.querySelector('.line-remove').addEventListener('click', () => {
+            if (document.querySelectorAll('.line-row').length > 1) {
+                row.remove();
+            }
+        });
+        $('lines').appendChild(row);
+    }
+
+    function parseLines() {
+        return [...document.querySelectorAll('.line-row')].map((row) => ({
+            sku: row.querySelector('.line-sku').value.trim(),
+            description: row.querySelector('.line-desc').value.trim(),
+            quantity: Number(row.querySelector('.line-qty').value),
+            unitPrice: Number(row.querySelector('.line-price').value)
+        })).filter((line) => line.sku);
+    }
+
+    async function placeOrder(event) {
+        event.preventDefault();
+        const lines = parseLines();
+        if (!lines.length) {
+            toast('Add at least one line item', 'error');
+            return;
+        }
+        setBusy(true);
+        try {
+            const result = await api('/api/commands/orders', {
+                method: 'POST',
+                body: JSON.stringify({
+                    customerId: $('customerId').value.trim(),
+                    customerName: $('customerName').value.trim(),
+                    lines
+                })
+            });
+            toast('Order ' + shortId(result.aggregateId) + ' accepted in ' + result.durationMs + ' ms', 'ok');
+            setTimeout(refresh, 180);
+            setTimeout(refresh, 900);
+        } catch (failure) {
+            toast(failure.message, 'error');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function runOrderAction(action, orderId) {
+        setBusy(true);
+        try {
+            let path = '/api/commands/orders/' + encodeURIComponent(orderId) + '/' + action;
+            let body;
+            if (action === 'cancel') {
+                body = JSON.stringify({ reason: 'Cancelled from dashboard' });
+            } else if (action === 'ship') {
+                body = JSON.stringify({});
+            }
+            const result = await api(path, { method: 'POST', body });
+            toast(result.commandType + ' accepted · ' + result.durationMs + ' ms', 'ok');
+            setTimeout(refresh, 180);
+            setTimeout(refresh, 900);
+        } catch (failure) {
+            toast(failure.message, 'error');
+            setTimeout(refresh, 300);
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function admin(path, success) {
+        setBusy(true);
+        try {
+            await api(path, { method: 'POST', body: '{}' });
+            toast(success, 'ok');
+            await refresh();
+        } catch (failure) {
+            toast(failure.message, 'error');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function loadScenario(scenario, node) {
+        node.classList.add('running');
+        try {
+            const result = await api('/api/demo/scenarios/' + encodeURIComponent(scenario.id), {
+                method: 'POST',
+                body: '{}'
+            });
+            $('scenarioTitle').textContent = result.label;
+            $('scenarioVerdict').textContent = result.verdict;
+            $('scenarioObservations').textContent = JSON.stringify(result.observations, null, 2);
+            $('scenarioResult').classList.add('show');
+            $('scenarioResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            toast('Scenario finished: ' + result.label, 'ok');
+            await refresh();
+        } catch (failure) {
+            toast(failure.message, 'error');
+            await refresh();
+        } finally {
+            node.classList.remove('running');
+        }
+    }
+
+    function renderScenarios() {
+        const list = $('scenarioList');
+        if (!scenarios.length) {
+            list.innerHTML = '<div class="empty">No scenarios available</div>';
+            return;
+        }
+        list.innerHTML = scenarios.map((scenario) =>
+            '<div class="scenario" data-scenario="' + escapeHtml(scenario.id) + '">' +
+            '<h3>' + escapeHtml(scenario.label) + '</h3>' +
+            '<p>' + escapeHtml(scenario.description) + '</p>' +
+            '</div>'
+        ).join('');
+        list.querySelectorAll('.scenario').forEach((node) => {
+            const id = node.dataset.scenario;
+            const scenario = scenarios.find((item) => item.id === id);
+            node.addEventListener('click', () => loadScenario(scenario, node));
+        });
+    }
+
+    function init() {
+        addLine({ sku: 'KB-01', description: 'Mechanical keyboard', quantity: 1, unitPrice: '89.50' });
+        addLine({ sku: 'CB-02', description: 'USB-C cable', quantity: 2, unitPrice: '12.99' });
+
+        $('addLine').addEventListener('click', () => addLine());
+        $('placeForm').addEventListener('submit', placeOrder);
+        $('seedBtn').addEventListener('click', () => admin('/api/demo/seed', 'Sample orders created'));
+        $('pauseBtn').addEventListener('click', () => admin('/api/admin/read-model/pause', 'Projection paused'));
+        $('resumeBtn').addEventListener('click', () => admin('/api/admin/read-model/resume', 'Projection resumed'));
+        $('rebuildBtn').addEventListener('click', () => admin('/api/admin/read-model/rebuild', 'Read model rebuilt from events'));
+        $('resetBtn').addEventListener('click', () => {
+            if (window.confirm('Clear the event store, read model, and command log?')) {
+                admin('/api/admin/reset', 'Demo reset');
+            }
+        });
+        $('refreshBtn').addEventListener('click', refresh);
+        $('statusFilter').addEventListener('change', refresh);
+
+        let filterTimer = null;
+        $('customerFilter').addEventListener('input', () => {
+            clearTimeout(filterTimer);
+            filterTimer = setTimeout(refresh, 300);
+        });
+
+        $('ordersBody').addEventListener('click', (event) => {
+            const button = event.target.closest('[data-action]');
+            if (button) runOrderAction(button.dataset.action, button.dataset.id);
+        });
+
+        api('/api/demo/scenarios')
+            .then((items) => { scenarios = items; renderScenarios(); })
+            .catch((failure) => {
+                $('scenarioList').innerHTML = '<div class="empty">' + escapeHtml(failure.message) + '</div>';
+            });
+
+        refresh();
+        setInterval(() => { if (!busy) refresh(); }, 2000);
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

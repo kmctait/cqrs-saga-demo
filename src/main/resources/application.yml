@@ -1,0 +1,26 @@
+server:
+  port: 8094
+
+spring:
+  application:
+    name: cqrs-saga-demo
+
+cqrs:
+  # Simulated time for the asynchronous read-model projection to apply an
+  # event. A non-zero value makes eventual consistency visible in the UI.
+  projection-delay-ms: 250
+  # Seed a handful of sample orders on startup so the dashboard is not empty.
+  seed-on-startup: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.example.cqrs: INFO

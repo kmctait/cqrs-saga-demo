@@ -1,0 +1,7 @@
+cqrs:
+  projection-delay-ms: 0
+  seed-on-startup: false
+
+logging:
+  level:
+    com.example.cqrs: WARN

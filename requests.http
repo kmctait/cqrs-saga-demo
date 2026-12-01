@@ -1,0 +1,102 @@
+@host = http://localhost:8094
+@orderId = replace-with-an-order-id
+
+### Dashboard
+GET {{host}}/
+
+### Health
+GET {{host}}/actuator/health
+
+### Place an order (command)
+POST {{host}}/api/commands/orders
+Content-Type: application/json
+
+{
+  "customerId": "C-3001",
+  "customerName": "Ada Lovelace",
+  "lines": [
+    { "sku": "KB-01", "description": "Mechanical keyboard", "quantity": 1, "unitPrice": 89.50 },
+    { "sku": "CB-02", "description": "USB-C cable", "quantity": 2, "unitPrice": 12.99 }
+  ]
+}
+
+### Confirm the order (command)
+POST {{host}}/api/commands/orders/{{orderId}}/confirm
+
+### Ship the order (command)
+POST {{host}}/api/commands/orders/{{orderId}}/ship
+Content-Type: application/json
+
+{ "trackingNumber": "TRK-DEMO-1" }
+
+### Complete the order (command)
+POST {{host}}/api/commands/orders/{{orderId}}/complete
+
+### Cancel before shipping (command)
+POST {{host}}/api/commands/orders/{{orderId}}/cancel
+Content-Type: application/json
+
+{ "reason": "Customer changed their mind" }
+
+### Illegal transition: ship a pending order -> 409
+POST {{host}}/api/commands/orders/{{orderId}}/ship
+
+### List projected orders (query)
+GET {{host}}/api/queries/orders
+
+### Filter the read model
+GET {{host}}/api/queries/orders?status=CONFIRMED
+GET {{host}}/api/queries/orders?customerId=C-3001
+
+### One projected order (404 until the projection catches up)
+GET {{host}}/api/queries/orders/{{orderId}}
+
+### Customer-indexed materialized view
+GET {{host}}/api/queries/customers/C-3001/orders
+
+### Read-model statistics
+GET {{host}}/api/queries/stats
+
+### Projection status and lag
+GET {{host}}/api/queries/read-model
+
+### Global event stream (write-side diagnostics)
+GET {{host}}/api/write/events?limit=50
+
+### Event history for one aggregate
+GET {{host}}/api/write/orders/{{orderId}}/events
+
+### Command log, including rejected commands
+GET {{host}}/api/write/commands?limit=20
+
+### Pause, place an order, observe a stale read, resume
+POST {{host}}/api/admin/read-model/pause
+POST {{host}}/api/commands/orders
+Content-Type: application/json
+
+{
+  "customerId": "C-3002",
+  "customerName": "Grace Hopper",
+  "lines": [
+    { "sku": "MN-27", "description": "27-inch monitor", "quantity": 1, "unitPrice": 329.00 }
+  ]
+}
+GET {{host}}/api/queries/orders
+POST {{host}}/api/admin/read-model/resume
+
+### Rebuild the read model from the event store
+POST {{host}}/api/admin/read-model/rebuild
+
+### Demo scenarios
+GET {{host}}/api/demo/scenarios
+POST {{host}}/api/demo/scenarios/full-lifecycle
+POST {{host}}/api/demo/scenarios/cancellation
+POST {{host}}/api/demo/scenarios/stale-read
+POST {{host}}/api/demo/scenarios/optimistic-conflict
+POST {{host}}/api/demo/scenarios/rebuild-read-model
+
+### Seed more sample orders
+POST {{host}}/api/demo/seed
+
+### Reset the event store, read model, and command log
+POST {{host}}/api/admin/reset
